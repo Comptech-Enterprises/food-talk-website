@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { trackNewsletterSubscription } from "@/lib/analytics";
 
 const cities = ["Delhi-NCR", "Mumbai", "Bangalore"] as const;
 
@@ -51,6 +52,8 @@ export default function NewsletterForm() {
       if (!res.ok) {
         throw new Error(data.error || "Subscription failed.");
       }
+
+      trackNewsletterSubscription(selected);
 
       setSent(true);
       setTimeout(() => setSent(false), 5000);

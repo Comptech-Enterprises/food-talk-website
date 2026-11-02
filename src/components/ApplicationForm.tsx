@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { trackLeadSubmission } from "@/lib/analytics";
 
 const POSITIONS = [
   "Content Creator",
@@ -89,6 +90,11 @@ export default function ApplicationForm() {
       if (!res.ok) {
         throw new Error(resData.error || "Submission failed. Please try again.");
       }
+
+      trackLeadSubmission({
+        inquiryType: `Careers — ${position}`,
+        role: position,
+      });
 
       setStatus("done");
       form.reset();

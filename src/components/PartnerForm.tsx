@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { trackLeadSubmission } from "@/lib/analytics";
 
 type Status = "idle" | "submitting" | "success" | "error";
 
@@ -123,6 +124,8 @@ export default function PartnerForm({
       if (!res.ok) {
         throw new Error(data.error || "Submission failed. Please try again.");
       }
+
+      trackLeadSubmission({ inquiryType, leadSource: "Food Talk Website" });
 
       setStatus("success");
       setFormData({

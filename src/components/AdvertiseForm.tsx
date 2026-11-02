@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { trackLeadSubmission } from "@/lib/analytics";
 
 const EMAIL_REGEX =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
@@ -101,6 +102,11 @@ export default function AdvertiseForm() {
       if (!res.ok) {
         throw new Error(data.error || "Submission failed. Please try again.");
       }
+
+      trackLeadSubmission({
+        inquiryType: "Advertise With Us",
+        leadSource: "Food Talk Website",
+      });
 
       setSent(true);
       setFormData({
