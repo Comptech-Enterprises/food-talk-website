@@ -3,18 +3,31 @@ import { NextRequest, NextResponse } from "next/server";
 const EMAIL_REGEX =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
-function formatBrevoPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  if (!digits) return "";
-  // 10-digit Indian number without country code
-  if (digits.length === 10) {
-    return `91${digits}`;
+async function getAccessToken(): Promise<string> {
+  const clientId = process.env.ZOHO_CLIENT_ID;
+  const clientSecret = process.env.ZOHO_CLIENT_SECRET;
+  const refreshToken = process.env.ZOHO_REFRESH_TOKEN;
+
+  if (!clientId || !clientSecret || !refreshToken) {
+    throw new Error("Zoho credentials not configured.");
   }
-  // 11 digits starting with 0 (e.g. 09876543210)
-  if (digits.length === 11 && digits.startsWith("0")) {
-    return `91${digits.slice(1)}`;
+
+  const res = await fetch("https://accounts.zoho.in/oauth/v2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+    }),
+  });
+
+  const data = await res.json();
+  if (!data.access_token) {
+    throw new Error("Failed to get Zoho access token: " + JSON.stringify(data));
   }
-  return digits;
+  return data.access_token;
 }
 
 export async function POST(req: NextRequest) {
@@ -26,76 +39,80 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Please provide a valid email address." }, { status: 400 });
     }
 
+    let contactPhone = "";
     if (phone && typeof phone === "string") {
       const digits = phone.replace(/\D/g, "");
       if (digits.length < 7 || digits.length > 16) {
         return NextResponse.json({ error: "Please enter a valid phone number." }, { status: 400 });
       }
+      contactPhone = phone.trim();
     }
 
-    const apiKey = process.env.BREVO_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ error: "Newsletter service not configured." }, { status: 500 });
+    const cleanEmail = email.trim().toLowerCase();
+    const contactName = cleanEmail.split("@")[0] || "Subscriber";
+
+    const cityList =
+      selectedCities && Array.isArray(selectedCities) && selectedCities.length > 0
+        ? selectedCities.join(", ")
+        : "";
+
+    const descriptionParts = [
+      "Newsletter Subscription via Food Talk Website",
+      cityList ? `Cities: ${cityList}` : null,
+      country ? `Country: ${country}` : null,
+    ].filter(Boolean);
+    const description = descriptionParts.join("\n");
+
+    const accessToken = await getAccessToken();
+    const apiDomain = process.env.ZOHO_API_DOMAIN || "https://www.zohoapis.in";
+    const ownerId = process.env.ZOHO_LEAD_OWNER_ID;
+
+    // Post to Zoho CRM Leads (triggers sync to Zoho Campaigns)
+    const zohoRes = await fetch(`${apiDomain}/crm/v2/Leads`, {
+      method: "POST",
+      headers: {
+        Authorization: `Zoho-oauthtoken ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        data: [
+          {
+            Last_Name: contactName,
+            Email: cleanEmail,
+            Company: "Food Talk Subscriber",
+            Phone: contactPhone,
+            City: cityList,
+            Country: country || "India",
+            Description: description,
+            Lead_Source: "Food Talk Newsletter",
+            Lead_Status: "Not Contacted",
+            LEADCF1: "Food Talk",
+            ...(ownerId ? { Owner: { id: ownerId } } : {}),
+          },
+        ],
+        // Upsert based on email so existing leads get updated rather than failing
+        duplicate_check_fields: ["Email"],
+      }),
+    });
+
+    const zohoData = await zohoRes.json();
+    if (
+      zohoData.data?.[0]?.status === "success" ||
+      zohoData.data?.[0]?.code === "SUCCESS"
+    ) {
+      return NextResponse.json({ success: true });
     }
 
-    const attributes: Record<string, unknown> = {};
-    const cleanPhone = phone ? formatBrevoPhone(String(phone)) : "";
-
-    if (cleanPhone) {
-      attributes.WHATSAPP = cleanPhone;
-      attributes.SMS = cleanPhone;
+    // Even if duplicate record was updated/already exists
+    if (zohoData.data?.[0]?.code === "DUPLICATE_DATA") {
+      return NextResponse.json({ success: true });
     }
 
-    if (country) {
-      attributes.COUNTRY = country;
-    }
-
-    if (selectedCities && Array.isArray(selectedCities) && selectedCities.length > 0) {
-      attributes.REGION = selectedCities;
-      attributes.CITY = selectedCities.join(", ");
-    }
-
-    const listId = Number(process.env.BREVO_LIST_ID || 25);
-
-    const saveContact = (attrs: Record<string, unknown>) =>
-      fetch("https://api.brevo.com/v3/contacts", {
-        method: "POST",
-        headers: {
-          "api-key": apiKey,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          attributes: attrs,
-          listIds: [listId],
-          updateEnabled: true,
-        }),
-      });
-
-    let res = await saveContact(attributes);
-
-    if (!res.ok) {
-      let errData = await res.json().catch(() => ({}));
-
-      // Brevo allows one contact per phone number; keep the email even if the number is taken.
-      const ids: string[] = errData?.metadata?.duplicate_identifiers ?? [];
-      if (errData.code === "duplicate_parameter" && ids.some((id) => id === "SMS" || id === "WHATSAPP")) {
-        console.warn("Phone already used by another Brevo contact, saving without phone:", email);
-        const rest = { ...attributes };
-        delete rest.SMS;
-        delete rest.WHATSAPP;
-        res = await saveContact(rest);
-        errData = res.ok ? {} : await res.json().catch(() => ({}));
-      }
-
-      if (!res.ok && errData.code !== "duplicate_parameter") {
-        console.error("Brevo API error:", res.status, errData);
-        return NextResponse.json({ error: "Failed to subscribe. Please try again." }, { status: 500 });
-      }
-    }
-
-    return NextResponse.json({ success: true });
+    console.error("Zoho CRM response error:", zohoData);
+    return NextResponse.json(
+      { error: "Failed to subscribe. Please try again." },
+      { status: 500 }
+    );
   } catch (err: unknown) {
     console.error("Subscribe error:", err);
     const message = err instanceof Error ? err.message : "Failed to subscribe";
