@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAccessToken } from "@/lib/zoho";
 
 const EMAIL_REGEX =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
-function formatBrevoPhone(raw: string): string {
+function formatPhone(raw: string): string {
   const digits = raw.replace(/\D/g, "");
   if (!digits) return "";
   // 10-digit Indian number without country code
@@ -33,72 +34,65 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const apiKey = process.env.BREVO_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ error: "Newsletter service not configured." }, { status: 500 });
-    }
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPhone = phone ? formatPhone(String(phone)) : "";
+    const city = Array.isArray(selectedCities) ? selectedCities.join(", ") : "";
+    const ownerId = process.env.ZOHO_LEAD_OWNER_ID;
 
-    const attributes: Record<string, unknown> = {};
-    const cleanPhone = phone ? formatBrevoPhone(String(phone)) : "";
+    const accessToken = await getAccessToken();
+    const apiDomain = process.env.ZOHO_API_DOMAIN || "https://www.zohoapis.in";
 
-    if (cleanPhone) {
-      attributes.WHATSAPP = cleanPhone;
-      attributes.SMS = cleanPhone;
-    }
-
-    if (country) {
-      attributes.COUNTRY = country;
-    }
-
-    if (selectedCities && Array.isArray(selectedCities) && selectedCities.length > 0) {
-      attributes.REGION = selectedCities;
-      attributes.CITY = selectedCities.join(", ");
-    }
-
-    const listId = Number(process.env.BREVO_LIST_ID || 25);
-
-    const saveContact = (attrs: Record<string, unknown>) =>
-      fetch("https://api.brevo.com/v3/contacts", {
-        method: "POST",
+    const sendToZoho = async (method: "POST" | "PUT", path: string, payload: object) => {
+      const res = await fetch(`${apiDomain}/crm/v2/${path}`, {
+        method,
         headers: {
-          "api-key": apiKey,
+          Authorization: `Zoho-oauthtoken ${accessToken}`,
           "Content-Type": "application/json",
-          Accept: "application/json",
         },
-        body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          attributes: attrs,
-          listIds: [listId],
-          updateEnabled: true,
-        }),
+        body: JSON.stringify(payload),
       });
+      const data = await res.json();
+      return data.data?.[0] ?? data;
+    };
 
-    let res = await saveContact(attributes);
+    // Empty values are omitted so a re-subscribe never blanks saved data.
+    const contactFields = {
+      ...(cleanPhone ? { Phone: `+${cleanPhone}` } : {}),
+      ...(city ? { City: city } : {}),
+      ...(typeof country === "string" && country ? { Country: country } : {}),
+    };
 
-    if (!res.ok) {
-      let errData = await res.json().catch(() => ({}));
+    let result = await sendToZoho("POST", "Leads", {
+      data: [
+        {
+          Last_Name: cleanEmail.split("@")[0] || "Subscriber",
+          Email: cleanEmail,
+          Company: "Food Talk Subscriber",
+          Lead_Source: "Food Talk Newsletter",
+          Lead_Status: "Not Contacted",
+          LEADCF1: "Food Talk",
+          ...contactFields,
+          ...(ownerId ? { Owner: { id: ownerId } } : {}),
+        },
+      ],
+      trigger: ["approval", "workflow", "blueprint"],
+    });
 
-      // Brevo allows one contact per phone number; keep the email even if the number is taken.
-      const ids: string[] = errData?.metadata?.duplicate_identifiers ?? [];
-      if (errData.code === "duplicate_parameter" && ids.some((id) => id === "SMS" || id === "WHATSAPP")) {
-        console.warn("Phone already used by another Brevo contact, saving without phone:", email);
-        const rest = { ...attributes };
-        delete rest.SMS;
-        delete rest.WHATSAPP;
-        res = await saveContact(rest);
-        errData = res.ok ? {} : await res.json().catch(() => ({}));
-      }
+    // An existing lead may be in a sales pipeline, so only its contact details are updated.
+    if (result.code === "DUPLICATE_DATA" && result.details?.id) {
+      result = Object.keys(contactFields).length
+        ? await sendToZoho("PUT", `Leads/${result.details.id}`, { data: [contactFields], trigger: [] })
+        : { status: "success" };
+    }
 
-      if (!res.ok && errData.code !== "duplicate_parameter") {
-        console.error("Brevo API error:", res.status, errData);
-        return NextResponse.json({ error: "Failed to subscribe. Please try again." }, { status: 500 });
-      }
+    if (result.status !== "success") {
+      console.error("Zoho newsletter lead error:", JSON.stringify(result));
+      return NextResponse.json({ error: "Failed to subscribe. Please try again." }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });
   } catch (err: unknown) {
     console.error("Subscribe error:", err);
-    const message = err instanceof Error ? err.message : "Failed to subscribe";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to subscribe. Please try again." }, { status: 500 });
   }
 }
