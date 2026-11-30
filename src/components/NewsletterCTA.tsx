@@ -136,11 +136,11 @@ export default function NewsletterCTA() {
                       ✓
                     </div>
                     <h3 className="font-display text-xl sm:text-2xl font-bold uppercase text-white">
-                      YOU’RE ON THE LIST!
+                      CHECK YOUR EMAIL
                     </h3>
                     <p className="text-sm text-muted font-sans leading-relaxed">
-                      Thank you for signing up. Watch out for an invite to our
-                      upcoming dining experiences.
+                      If this is a new signup, click the confirmation link we email
+                      you to join the list.
                     </p>
                     <button
                       type="button"

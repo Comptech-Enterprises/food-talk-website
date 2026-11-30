@@ -56,7 +56,7 @@ export default function NewsletterForm() {
       trackNewsletterSubscription(selected);
 
       setSent(true);
-      setTimeout(() => setSent(false), 5000);
+      setTimeout(() => setSent(false), 10000);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to subscribe. Please try again.";
       setErrorMsg(message);
@@ -140,7 +140,7 @@ export default function NewsletterForm() {
         className="group relative inline-flex w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-accent px-8 py-4 text-sm font-bold uppercase tracking-wider text-[color:var(--accent-ink)] transition-transform hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-60 disabled:cursor-not-allowed"
       >
         <span className="relative z-10">
-          {sent ? "Subscribed! ✓" : loading ? "Subscribing…" : "Subscribe"}
+          {sent ? "Check your email to confirm" : loading ? "Subscribing…" : "Subscribe"}
         </span>
         <span
           aria-hidden

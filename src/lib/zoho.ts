@@ -1,7 +1,12 @@
-export async function getAccessToken(): Promise<string> {
-  const clientId = process.env.ZOHO_CLIENT_ID;
-  const clientSecret = process.env.ZOHO_CLIENT_SECRET;
-  const refreshToken = process.env.ZOHO_REFRESH_TOKEN;
+export async function getAccessToken({
+  clientId,
+  clientSecret,
+  refreshToken,
+} = {
+  clientId: process.env.ZOHO_CLIENT_ID,
+  clientSecret: process.env.ZOHO_CLIENT_SECRET,
+  refreshToken: process.env.ZOHO_REFRESH_TOKEN,
+}): Promise<string> {
 
   if (!clientId || !clientSecret || !refreshToken) {
     throw new Error("Zoho CRM credentials not configured.");
