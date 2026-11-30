@@ -62,27 +62,34 @@ export async function POST(req: NextRequest) {
       ...(typeof country === "string" && country ? { Country: country } : {}),
     };
 
-    let result = await sendToZoho("POST", "Leads", {
-      data: [
-        {
-          Last_Name: cleanEmail.split("@")[0] || "Subscriber",
-          Email: cleanEmail,
-          Company: "Food Talk Subscriber",
-          Lead_Source: "Food Talk Newsletter",
-          Lead_Status: "Not Contacted",
-          LEADCF1: "Food Talk",
-          ...contactFields,
-          ...(ownerId ? { Owner: { id: ownerId } } : {}),
-        },
-      ],
-      trigger: ["approval", "workflow", "blueprint"],
+    // Zoho accepts repeat emails on a plain create, so upsert is what finds an existing lead.
+    // Only contact details are sent: an existing lead may be in a sales pipeline.
+    let result = await sendToZoho("POST", "Leads/upsert", {
+      data: [{ Email: cleanEmail, ...contactFields }],
+      duplicate_check_fields: ["Email"],
+      trigger: [],
     });
 
-    // An existing lead may be in a sales pipeline, so only its contact details are updated.
-    if (result.code === "DUPLICATE_DATA" && result.details?.id) {
-      result = Object.keys(contactFields).length
-        ? await sendToZoho("PUT", `Leads/${result.details.id}`, { data: [contactFields], trigger: [] })
-        : { status: "success" };
+    const newLead = {
+      Last_Name: cleanEmail.split("@")[0] || "Subscriber",
+      Email: cleanEmail,
+      Company: "Food Talk Subscriber",
+      Lead_Source: "Food Talk Newsletter",
+      Lead_Status: "Not Contacted",
+      LEADCF1: "Food Talk",
+      ...contactFields,
+      ...(ownerId ? { Owner: { id: ownerId } } : {}),
+    };
+    const triggers = ["approval", "workflow", "blueprint"];
+
+    // No existing lead: Zoho either rejects the partial record or inserts it, so complete it.
+    if (result.code === "MANDATORY_NOT_FOUND") {
+      result = await sendToZoho("POST", "Leads", { data: [newLead], trigger: triggers });
+    } else if (result.action === "insert" && result.details?.id) {
+      result = await sendToZoho("PUT", `Leads/${result.details.id}`, {
+        data: [newLead],
+        trigger: triggers,
+      });
     }
 
     if (result.status !== "success") {
