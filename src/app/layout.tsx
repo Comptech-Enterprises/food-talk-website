@@ -35,6 +35,18 @@ export const metadata: Metadata = {
   },
 };
 
+const ORGANIZATION_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Food Talk India",
+  url: "https://foodtalk.in",
+  sameAs: [
+    "https://www.instagram.com/anthem.in/",
+    "https://www.linkedin.com/company/anthemagency/",
+    "https://www.instagram.com/foodtalkindia/",
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -46,6 +58,10 @@ export default function RootLayout({
       className={`${poppins.variable} ${roboto.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-bg text-fg font-body">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }}
+        />
         {children}
         {GA_MEASUREMENT_ID ? (
           <>

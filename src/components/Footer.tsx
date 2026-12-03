@@ -72,7 +72,7 @@ export default function Footer() {
           </a>
           {/* LinkedIn */}
           <a
-            href="https://linkedin.com/company/foodtalkindia"
+            href="https://www.linkedin.com/company/anthemagency/"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="LinkedIn"
