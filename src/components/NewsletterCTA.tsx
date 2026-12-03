@@ -29,7 +29,7 @@ export default function NewsletterCTA() {
 
   const selectCity = (city: string) => {
     setCityError(false);
-    setSelectedCities([city]);
+    setSelectedCities((prev) => (prev.includes(city) ? [] : [city]));
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -268,11 +268,10 @@ export default function NewsletterCTA() {
                             className="flex items-center gap-3 cursor-pointer group select-none"
                           >
                             <input
-                              type="radio"
-                              name="city"
+                              type="checkbox"
                               checked={selectedCities.includes(city)}
                               onChange={() => selectCity(city)}
-                              className="h-4 w-4 rounded-full border-line bg-surface-2 accent-[var(--accent)] text-accent focus:ring-accent cursor-pointer"
+                              className="h-4 w-4 rounded border-line bg-surface-2 accent-[var(--accent)] text-accent focus:ring-accent cursor-pointer"
                             />
                             <span className="text-xs sm:text-sm text-muted group-hover:text-white transition-colors font-sans">
                               {city}
