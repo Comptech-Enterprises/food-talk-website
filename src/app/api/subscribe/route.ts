@@ -84,6 +84,10 @@ export async function POST(req: NextRequest) {
       console.error("Signup sheet lookup failed:", err);
     }
 
+    if (alreadyRegistered) {
+      return NextResponse.json({ success: true, alreadyRegistered: true });
+    }
+
     // No name is sent, so an existing contact's name is never replaced.
     const subscribed = await subscribeToCampaigns({ clientId, clientSecret, refreshToken }, listKey, {
       "Contact Email": cleanEmail,
@@ -96,20 +100,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Failed to subscribe. Please try again." }, { status: 500 });
     }
 
-    if (!alreadyRegistered) {
-      try {
-        await addSignupToSheet({
-          email: cleanEmail,
-          phone: cleanPhone ? `+${cleanPhone}` : "",
-          country: typeof country === "string" ? country : "",
-          city,
-        });
-      } catch (err) {
-        console.error("Signup sheet append failed:", err);
-      }
+    try {
+      await addSignupToSheet({
+        email: cleanEmail,
+        phone: cleanPhone ? `+${cleanPhone}` : "",
+        country: typeof country === "string" ? country : "",
+        city,
+      });
+    } catch (err) {
+      console.error("Signup sheet append failed:", err);
     }
 
-    return NextResponse.json({ success: true, alreadyRegistered });
+    return NextResponse.json({ success: true, alreadyRegistered: false });
   } catch (err: unknown) {
     console.error("Subscribe error:", err);
     return NextResponse.json({ error: "Failed to subscribe. Please try again." }, { status: 500 });

@@ -136,11 +136,11 @@ export default function NewsletterCTA() {
                       ✓
                     </div>
                     <h3 className="font-display text-xl sm:text-2xl font-bold uppercase text-white">
-                      {alreadyRegistered ? "YOU’RE ALREADY ON THE LIST" : "YOU’RE ALMOST IN"}
+                      {alreadyRegistered ? "YOU’RE ALREADY SIGNED UP" : "YOU’RE ALMOST IN"}
                     </h3>
                     <p className="text-sm text-muted font-sans leading-relaxed">
                       {alreadyRegistered
-                        ? "This email is already registered with us. If you haven’t confirmed yet, check your inbox (and spam) for the confirmation link."
+                        ? "This email is already registered with us."
                         : "Head to your inbox and hit the confirmation link we just sent to get on the guestlist"}
                     </p>
                     <button
