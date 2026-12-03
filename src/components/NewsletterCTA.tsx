@@ -27,11 +27,9 @@ export default function NewsletterCTA() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const toggleCity = (city: string) => {
+  const selectCity = (city: string) => {
     setCityError(false);
-    setSelectedCities((prev) =>
-      prev.includes(city) ? prev.filter((c) => c !== city) : [...prev, city]
-    );
+    setSelectedCities([city]);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -258,7 +256,7 @@ export default function NewsletterCTA() {
                       </div>
                     </div>
 
-                    {/* City Checkboxes */}
+                    {/* City: single choice */}
                     <div>
                       <label className="block text-xs sm:text-sm font-semibold text-white/90 mb-2 font-display tracking-wider uppercase">
                         City<span className="text-accent ml-0.5">*</span>
@@ -270,10 +268,11 @@ export default function NewsletterCTA() {
                             className="flex items-center gap-3 cursor-pointer group select-none"
                           >
                             <input
-                              type="checkbox"
+                              type="radio"
+                              name="city"
                               checked={selectedCities.includes(city)}
-                              onChange={() => toggleCity(city)}
-                              className="h-4 w-4 rounded border-line bg-surface-2 accent-[var(--accent)] text-accent focus:ring-accent cursor-pointer"
+                              onChange={() => selectCity(city)}
+                              className="h-4 w-4 rounded-full border-line bg-surface-2 accent-[var(--accent)] text-accent focus:ring-accent cursor-pointer"
                             />
                             <span className="text-xs sm:text-sm text-muted group-hover:text-white transition-colors font-sans">
                               {city}
@@ -283,7 +282,7 @@ export default function NewsletterCTA() {
                       </div>
                       {cityError && (
                         <p className="mt-2 text-xs text-accent font-sans">
-                          Please select at least one city.
+                          Please select a city.
                         </p>
                       )}
                       {errorMsg && (
