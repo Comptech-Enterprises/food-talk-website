@@ -24,6 +24,7 @@ export default function NewsletterCTA() {
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
   const [cityError, setCityError] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -71,6 +72,7 @@ export default function NewsletterCTA() {
         throw new Error(data.error || "Failed to sign up.");
       }
 
+      setAlreadyRegistered(Boolean(data.alreadyRegistered));
       setSubmitted(true);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to sign up. Please try again.";
@@ -134,11 +136,12 @@ export default function NewsletterCTA() {
                       ✓
                     </div>
                     <h3 className="font-display text-xl sm:text-2xl font-bold uppercase text-white">
-                      YOU’RE ALMOST IN
+                      {alreadyRegistered ? "YOU’RE ALREADY ON THE LIST" : "YOU’RE ALMOST IN"}
                     </h3>
                     <p className="text-sm text-muted font-sans leading-relaxed">
-                      Head to your inbox and hit the confirmation link we just sent
-                      to get on the guestlist
+                      {alreadyRegistered
+                        ? "This email is already registered with us. If you haven’t confirmed yet, check your inbox (and spam) for the confirmation link."
+                        : "Head to your inbox and hit the confirmation link we just sent to get on the guestlist"}
                     </p>
                     <button
                       type="button"
